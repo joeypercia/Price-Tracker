@@ -5,6 +5,7 @@ import { faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons'
 import logo from '../logo.png';
 import axios from "axios";
 import { API_URL } from "../constants";
+import { sortItemsByPrice, nextDirection } from "../utils/sortItems";
 import "./Home.css"
 
 
@@ -21,35 +22,28 @@ class Home extends Component {
   }
 
 
+  // Ordering lives in ../utils/sortItems so it can be tested directly. This
+  // component cannot be rendered under the current test toolchain - jest 23,
+  // via react-scripts 2.1.8, cannot load reactstrap 9's ESM build - so logic
+  // kept inline here would be untestable.
+  //
+  // Two fixes came with the extraction:
+  //  - Unpriced rows used to be detected by the literal string 'n/a' only. A
+  //    price of "" or "Currently unavailable" parsed to 0 and sorted to the
+  //    top, presenting an unavailable item as the cheapest. It is now anything
+  //    no number can be read from.
+  //  - The old version wrote a sortablePrice field onto every item as a side
+  //    effect and never read it back.
+  //
+  // Behaviour deliberately preserved: every column sorts by price, because
+  // that is what this did before. Name and retailer headers are wired up but
+  // have never sorted by their own values.
   sortByColumn = (col) => {
     const { items, sortBy, sortDirection } = this.state;
-    let direction = 'asc';
+    const direction = nextDirection(sortBy, col, sortDirection);
 
-    if (sortBy === col) {
-      direction = sortDirection === 'asc' ? 'desc' : 'asc';
-    }
-
-    items.forEach(item => {
-      const strippedPrice = item.price.replace(/[^\d.]/g, "");
-      item.sortablePrice = strippedPrice ? parseFloat(strippedPrice) : Number.NEGATIVE_INFINITY;
-    });
-    
     this.setState({
-      items: items
-        .filter(item => item.price !== 'n/a')
-        .sort((a, b) => {
-          let aPrice = parseFloat(a.price.replace(/[^\d.-]/g, '')) || 0;
-          let bPrice = parseFloat(b.price.replace(/[^\d.-]/g, '')) || 0;
-          
-          if (aPrice < bPrice) {
-            return direction === 'asc' ? -1 : 1;
-          }
-          if (aPrice > bPrice) {
-            return direction === 'asc' ? 1 : -1;
-          }
-          return 0;
-        })
-        .concat(items.filter(item => item.price === 'n/a')),
+      items: sortItemsByPrice(items, direction),
       sortBy: col,
       sortDirection: direction
     });
