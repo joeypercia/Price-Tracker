@@ -25,13 +25,21 @@ jobs:
           - 5432:5432
 
     steps:
-    - uses: actions/checkout@v3
-    
+    - uses: actions/checkout@v4
+
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.9'
-    
+        cache: 'pip'
+
+    # psycopg2 is pinned as a source distribution rather than psycopg2-binary,
+    # so it compiles here and needs libpq's headers plus pg_config. Without
+    # this the install dies with "pg_config is required to build psycopg2 from
+    # source" - which is a build-environment problem, not a dependency one.
+    - name: Install PostgreSQL client headers
+      run: sudo apt-get update && sudo apt-get install -y libpq-dev
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
@@ -44,9 +52,9 @@ jobs:
         python manage.py test --settings=pricecheck.test_settings
     
     - name: Set up Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v4
       with:
-        node-version: '16'
+        node-version: '20'
         cache: 'npm'
         cache-dependency-path: frontend/package-lock.json
     
@@ -63,8 +71,14 @@ jobs:
   trigger-jenkins:
     needs: test
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
-    
+    # Skips unless JENKINS_URL is actually configured. Without this the job
+    # runs on every push to main, curls an empty URL, and fails - so the repo
+    # shows a red X even when every test passed. A deploy hook that is not
+    # wired up should be inert, not noisy.
+    if: >-
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+      && vars.JENKINS_ENABLED == 'true'
+
     steps:
     - name: Trigger Jenkins Build
       run: |
