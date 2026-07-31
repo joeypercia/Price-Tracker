@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: pricetrackerdb_prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - backend
+
+  backend:
+    image: ${DOCKER_REGISTRY}/price-tracker-backend:latest
+    environment:
+      - DEBUG=False
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=pricetrackerdb_prod
+      - SECRET_KEY=${SECRET_KEY}
+    depends_on:
+      - db
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - backend
+      - frontend
+
+  frontend:
+    image: ${DOCKER_REGISTRY}/price-tracker-frontend:latest
+    ports:
+      - "80:3000"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_API_URL=${API_URL}
+    restart: unless-stopped
+    networks:
+      - frontend
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    networks:
+      - frontend
+      - backend
+
+volumes:
+  postgres_prod_data:
+
+networks:
+  frontend:
+  backend: 

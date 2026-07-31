@@ -11,11 +11,12 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 """
 
 try:
-    from secret import PRIVATE_KEY
+    from secret import PRIVATE_KEY, DB_PASSWORD
 except ImportError:
-    from .secret import PRIVATE_KEY
+    from .secret import PRIVATE_KEY, DB_PASSWORD
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,13 +29,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = PRIVATE_KEY
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = [
-'mywebappenvironment.eba-upj4tq3p.us-west-1.elasticbeanstalk.com', 
-'52.52.16.68', 
-'localhost',
-'172.31.12.26'
+'mywebappenvironment.eba-upj4tq3p.us-west-1.elasticbeanstalk.com',
+'localhost'
 ]
 
 REST_FRAMEWORK = {
@@ -43,13 +42,10 @@ REST_FRAMEWORK = {
 }
 
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://localhost:8000",
     "http://mywebappenvironment.eba-upj4tq3p.us-west-1.elasticbeanstalk.com"
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    "http://localhost:3000",
     "http://mywebappenvironment.eba-upj4tq3p.us-west-1.elasticbeanstalk.com"
 ]
 
@@ -105,12 +101,31 @@ WSGI_APPLICATION = 'pricecheck.wsgi.application'
 # https://docs.djangoproject.com/en/4.0/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+   'default': {
+       'ENGINE': 'django.db.backends.postgresql',
+       'NAME': 'pricetrackerdb',
+       'USER': 'postgres',
+       'PASSWORD': DB_PASSWORD,
+       'HOST': 'pricetrackerdb.czebkbhcuwk0.us-west-1.rds.amazonaws.com',
+       'PORT': '5432',
+   }
 }
 
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+        },
+    },
+}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
@@ -129,7 +144,6 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
-
 
 # Internationalization
 # https://docs.djangoproject.com/en/4.0/topics/i18n/

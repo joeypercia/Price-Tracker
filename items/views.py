@@ -12,6 +12,9 @@ from datetime import date
 import requests
 import lxml 
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 def get_items(name):
             
@@ -19,63 +22,54 @@ def get_items(name):
     websites = ["https://www.amazon.com/s?k=" + userInput, "https://www.newegg.com/p/pl?d=" + userInput]
     bs = []
 
-    headers = {
+    # Create a session for persistent connections
+    session = requests.Session()
+    
+    # Set default headers for the session
+    session.headers.update({
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.82 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Cache-Control': 'max-age=0'
+    })
 
-    }
-
-    #503 error begone!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    headers_list = [
-    {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.82 Safari/537.36'},
-    {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:87.0) Gecko/20100101 Firefox/87.0'},
-    {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.82 Safari/537.36'},
-    {'User-Agent': 'Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/41.0.2228.0 Safari/537.36',
-    'referer': 'https://google.com'},
-    {'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
-    'referer': 'https://google.com'},
-    {    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.82 Safari/537.36',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Accept-Encoding': 'gzip, deflate, br',
-    'Connection': 'keep-alive',
-    'Upgrade-Insecure-Requests': '1',
-    'TE': 'Trailers'},
-    {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.81 Safari/537.36',
-     'Accept-Language': 'en-US,en;q=0.9',
-     'Accept-Encoding': 'gzip, deflate, br',
-     'Connection': 'keep-alive',
-     'Upgrade-Insecure-Requests': '1',
-     'TE': 'Trailers'
-    },
-]
     for website in websites:
-        for headers in headers_list:
-            response = requests.get(website, headers=headers)
+        try:
+            response = session.get(website, timeout=10)
             if response.status_code == 200:
                 bs.append(BeautifulSoup(response.text, 'lxml'))
-                break
-        else:
-            return Response("Failed to get response from website", status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            else:
+                logger.warning(f"Failed to fetch {website}, status code: {response.status_code}")
+                bs.append(None)
+        except requests.RequestException as e:
+            logger.error(f"Error fetching {website}: {e}")
+            bs.append(None)
 
     #todo: refactor this code
     list_all_items = []
     #amazon
-    if bs[0] is not None:
+    if len(bs) > 0 and bs[0] is not None:
         list_all_items.append(bs[0].findAll('div', class_="sg-col-20-of-24 s-result-item s-asin sg-col-0-of-12 sg-col-16-of-20 sg-col s-widget-spacing-small sg-col-12-of-16"))
     #newegg
-    if bs[1] is not None:
+    if len(bs) > 1 and bs[1] is not None:
         list_all_items.append(bs[1].find('div', class_="item-cells-wrap border-cells items-grid-view four-cells expulsion-one-cell"))
 
     
-
-    #print(list_all_items[0])
-    #print(websites[1])
-    #print(list_all_items[1])
+    
+    if len(list_all_items) > 0:
+        logger.info(list_all_items[0])
+    if len(list_all_items) > 1:
+        logger.info(list_all_items[1]) 
 
 
 
     for index, lists in enumerate(list_all_items):
         #amazon
         if index == 0: 
-            #print("Entered index 0")    
+            logger.info("Entered index 0")    
             for items in lists:       
                 item_name = items.find('span', class_="a-size-medium a-color-base a-text-normal")
                 if item_name is not None:
@@ -96,13 +90,12 @@ def get_items(name):
                     itemimagelink = item_imagelink['src']
                 else:
                     itemimagelink = "n/a"
-                #print(itemdate)
-                #print(itemlink)
-                #print(itemname)
-                #print(itemprice)
-                #print(itemimagelink)
-                #print("============= \n")
-                #print("============= \n")    
+                logger.info(itemdate)
+                logger.info(itemlink)
+                logger.info(itemname)
+                logger.info(itemprice)
+                logger.info(itemimagelink)
+                logger.info("============= \n") 
                 if None not in (itemname, itemprice, itemlink, itemimagelink):
                     if name.lower() in itemname.lower():
 
@@ -122,33 +115,33 @@ def get_items(name):
                 
         #walmart    
         elif index == 1:
-            print("Entered index 1")
+            logger.info("Entered index 1")
             for items in lists: 
                 item_name = items.find('a', class_="item-title")
                 if item_name is not None:
                     itemname=item_name.text
                 else:
                     itemname = "n/a"
-                #print("printing itemname")
-                #print(itemname)
+                logger.info("logger.infoing itemname")
+                logger.info(itemname)
                 item_price = items.find('li', class_="price-current")
                 if item_price is not None:
                     itemprice=item_price.text
                 else:
                     itemprice = "n/a"
-                #print("printing itemprice")    
-                #print(itemprice)
+                logger.info("logger.infoing itemprice")    
+                logger.info(itemprice)
                 item_link = items.find('a', class_="item-img")
                 if item_link is not None:
                     itemlink = item_link['href']
                     
                 else:
                     itemlink = "n/a"
-                #print("printing itemlink")
-                #print(itemlink)
+                logger.info("logger.infoing itemlink")
+                logger.info(itemlink)
                 itemdate = date.today().strftime("%m-%d-%y")
-                #print("printing itemdate")
-                #print(itemdate)
+                logger.info("logger.infoing itemdate")
+                logger.info(itemdate)
                 item_imagelink = items.find('a', class_="item-img")
                 if item_imagelink is not None:
                     item_imagelink = item_imagelink.find('img')
@@ -156,14 +149,13 @@ def get_items(name):
 
                 else:
                     itemimagelink = "n/a"    
-                #print("printing itemimagelink")
-                #print(itemimagelink)
+                logger.info("logger.infoing itemimagelink")
+                logger.info(itemimagelink)
                 
                 
                 
                 
-                #print("============= \n")
-                #print("============= \n")          
+                logger.info("============= \n")         
                 if None not in (itemname, itemprice, itemlink, itemimagelink):
                     if name.lower() in itemname.lower():
 
@@ -177,16 +169,40 @@ def get_items(name):
                             name=itemname,
                             imagelink=itemimagelink
                         )
-
-                else:
-                    return Response("Something went wrong", status=status.HTTP_400_BAD_REQUEST)    
-
+ 
 
 @api_view(['GET', 'POST'])
 def items_list(request):
-    if request.method == 'GET':
-        
 
+    if request.method == 'POST':
+        action = request.POST.get('type')
+        logger.info("POST request recieved")
+        if action == 'scrape':
+            logger.info("scrape request recieved")
+            name = request.POST.get('name')
+            #do bs4 magic here
+            get_items(name)
+            logger.info("Scraping finished")
+            #if name is not None:
+            logger.info("Scrape success")
+            return JsonResponse({"status": "Success"}, status=status.HTTP_200_OK)
+                
+            #else: 
+            #    logger.info("Scrape failure")
+            #    return JsonResponse({"status": "Failure"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                                
+        else:
+            serializer = ItemSerializer(data=request.data)
+            if serializer.is_valid():
+                serializer.save()
+                return Response(status=status.HTTP_201_CREATED)
+            else:
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+  
+  
+    elif request.method == 'GET':
+        
+        logger.info("Get request recieved")
         data = Item.objects.all()
         
         if request.GET.get('action') == 'home_search':
@@ -194,27 +210,11 @@ def items_list(request):
             data = data.filter(name__icontains=search)
     
         serializer = ItemSerializer(data, context={'request': request}, many=True)
-
+        logger.info("Retrieved serializer data")
         return Response(serializer.data)
-
-    elif request.method == 'POST':
-        action = request.POST.get('type')
-        
-        if action == 'scrape':
-            
-            name = request.POST.get('name')
-            #do bs4 magic here
-            get_items(name)
-            return JsonResponse({"status": "Success"}, status=status.HTTP_200_OK)
-
-       
-        else:
-            serializer = ItemSerializer(data=request.data)
-            if serializer.is_valid():
-                serializer.save()
-                return Response(status=status.HTTP_201_CREATED)
-                
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+      
+    logger.info("Server error")  
+    return Response(serializer.errors, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['PUT', 'DELETE'])

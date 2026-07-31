@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: pricetrackerdb_staging
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-staging_password}
+    volumes:
+      - postgres_staging_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  backend:
+    image: ${DOCKER_REGISTRY:-localhost}/price-tracker-backend:latest
+    environment:
+      - DEBUG=True
+      - DB_PASSWORD=${DB_PASSWORD:-staging_password}
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=pricetrackerdb_staging
+    depends_on:
+      - db
+    ports:
+      - "8001:8000"
+    restart: unless-stopped
+
+  frontend:
+    image: ${DOCKER_REGISTRY:-localhost}/price-tracker-frontend:latest
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_API_URL=http://localhost:8001
+    restart: unless-stopped
+
+volumes:
+  postgres_staging_data: 
