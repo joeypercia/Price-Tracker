@@ -10,13 +10,30 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.0/ref/settings/
 """
 
+from pathlib import Path
+import os
+
+# Credentials come from pricecheck/secret.py when it exists, and from the
+# environment when it does not.
+#
+# secret.py is gitignored deliberately, so it is absent from every clean
+# checkout - CI, a fresh clone, a container build. Without the environment
+# fallback below, importing settings there dies with:
+#     ModuleNotFoundError: No module named 'pricecheck.secret'
+# The variable names match env.example and the docker-compose files.
 try:
     from secret import PRIVATE_KEY, DB_PASSWORD
 except ImportError:
-    from .secret import PRIVATE_KEY, DB_PASSWORD
-
-from pathlib import Path
-import os
+    try:
+        from .secret import PRIVATE_KEY, DB_PASSWORD
+    except ImportError:
+        PRIVATE_KEY = os.environ.get("SECRET_KEY", "")
+        DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
+        if not PRIVATE_KEY:
+            # Reached only when neither secret.py nor SECRET_KEY is present:
+            # tests and local scratch runs. Never a deployed path - the value
+            # is self-evidently not a secret, and test_settings overrides it.
+            PRIVATE_KEY = "insecure-key-for-local-and-ci-use-only"
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
